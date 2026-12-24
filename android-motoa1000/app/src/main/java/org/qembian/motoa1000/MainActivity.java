@@ -151,11 +151,14 @@ public class MainActivity extends Activity {
         ToggleButton slideLock = new ToggleButton(this);
         slideLock.setTextOff("Slide lock: OFF (F9)");
         slideLock.setTextOn("Slide lock: ON (F9)");
+        slideLock.setText("Slide lock: OFF (F9)");
         slideLock.setTextSize(12f);
         slideLock.setTextColor(Color.WHITE);
         slideLock.setBackgroundColor(Color.parseColor("#2A2F3A"));
-        slideLock.setOnCheckedChangeListener((buttonView, isChecked) ->
-                Native.safeKey("f9", isChecked));
+        slideLock.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            buttonView.setText(isChecked ? "Slide lock: ON (F9)" : "Slide lock: OFF (F9)");
+            Native.safeKey("f9", isChecked);
+        });
         LinearLayout.LayoutParams lockLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);

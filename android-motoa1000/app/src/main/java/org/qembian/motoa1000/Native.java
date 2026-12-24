@@ -3,7 +3,8 @@ package org.qembian.motoa1000;
 import android.view.Surface;
 
 /**
- * JNI bridge to libqemu-motoa1000.so (QEMU OMAP1510 motoa1000 / moto_paragon.c board).
+ * Safe wrapper delegating to org.qembian.phone.Native (exact JNI signatures
+ * exported by qembian's android/native/syborg_android.c).
  */
 final class Native {
     static final int SCREEN_WIDTH = 208;
@@ -13,30 +14,13 @@ final class Native {
     static final int TOUCH_DOWN = 1;
     static final int TOUCH_CANCEL = 2;
 
-    static boolean loaded = false;
-    static String loadError = null;
-
-    static {
-        try {
-            System.loadLibrary("qemu-motoa1000");
-            loaded = true;
-        } catch (UnsatisfiedLinkError e) {
-            loaded = false;
-            loadError = e.getMessage();
-        }
-    }
-
-    static native int start(String deviceDir, String[] qemuArgs);
-    static native void stop();
-    static native void surfaceCreated(Surface surface, int width, int height);
-    static native void surfaceDestroyed();
-    static native void touch(int x, int y, int state);
-    static native void key(String keyName, boolean down);
+    static boolean loaded = org.qembian.phone.Native.loaded;
+    static String loadError = org.qembian.phone.Native.loadError;
 
     static void safeSurfaceCreated(Surface surface, int width, int height) {
         if (!loaded) return;
         try {
-            surfaceCreated(surface, width, height);
+            org.qembian.phone.Native.setWindow(surface);
         } catch (UnsatisfiedLinkError e) {
             loaded = false;
             loadError = "JNI mismatch: " + e.getMessage();
@@ -46,7 +30,7 @@ final class Native {
     static void safeSurfaceDestroyed() {
         if (!loaded) return;
         try {
-            surfaceDestroyed();
+            org.qembian.phone.Native.setWindow(null);
         } catch (UnsatisfiedLinkError e) {
             loaded = false;
             loadError = "JNI mismatch: " + e.getMessage();
@@ -56,7 +40,7 @@ final class Native {
     static void safeTouch(int x, int y, int state) {
         if (!loaded) return;
         try {
-            touch(x, y, state);
+            org.qembian.phone.Native.touch(0, x, y, state);
         } catch (UnsatisfiedLinkError e) {
             loaded = false;
             loadError = "JNI mismatch: " + e.getMessage();
@@ -66,7 +50,7 @@ final class Native {
     static void safeKey(String keyName, boolean down) {
         if (!loaded) return;
         try {
-            key(keyName, down);
+            org.qembian.phone.Native.key(keyName, down);
         } catch (UnsatisfiedLinkError e) {
             loaded = false;
             loadError = "JNI mismatch: " + e.getMessage();
@@ -76,7 +60,8 @@ final class Native {
     static int safeStart(String deviceDir, String[] qemuArgs) {
         if (!loaded) return -1;
         try {
-            return start(deviceDir, qemuArgs);
+            org.qembian.phone.Native.start(qemuArgs);
+            return 0;
         } catch (UnsatisfiedLinkError e) {
             loaded = false;
             loadError = "JNI mismatch: " + e.getMessage();
@@ -87,7 +72,7 @@ final class Native {
     static void safeStop() {
         if (!loaded) return;
         try {
-            stop();
+            org.qembian.phone.Native.quit();
         } catch (UnsatisfiedLinkError e) {
             loaded = false;
             loadError = "JNI mismatch: " + e.getMessage();
