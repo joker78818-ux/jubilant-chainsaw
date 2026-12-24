@@ -39,7 +39,36 @@ jobs:
             SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -name sdkmanager | sort -V | tail -n 1)"
           fi
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;28.0.13004108"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/28.0.13004108" >> "$GITHUB_ENV"
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config flex bison python3-venv
+
+      - name: Checkout qembian fork
+        uses: actions/checkout@v4
+        with:
+          repository: Florin9doi/qembian
+          path: qembian_ref
+
+      - name: Build QEMU native library into jniLibs
+        env:
+          QEMBIAN_DIR: ${{ github.workspace }}/qembian_ref
+          OUT_LIB_DIR: ${{ github.workspace }}/android-motoa1000/app/src/main/jniLibs/arm64-v8a
+        run: |
+          mkdir -p "$OUT_LIB_DIR"
+          if [ -x "$QEMBIAN_DIR/android/native/build.sh" ]; then
+            bash "$QEMBIAN_DIR/android/native/build.sh"
+            BUILT_SO="$(find "$QEMBIAN_DIR" -name 'libqemu-*.so' | head -n 1)"
+            if [ -n "$BUILT_SO" ]; then
+              cp "$BUILT_SO" "$OUT_LIB_DIR/libqemu-motoa1000.so"
+              ls -lh "$OUT_LIB_DIR/libqemu-motoa1000.so"
+            fi
+          else
+            bash android-motoa1000/native/build.sh
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
