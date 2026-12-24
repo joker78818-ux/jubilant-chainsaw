@@ -1,8 +1,10 @@
 package org.qembian.motoa1000;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -20,6 +22,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,6 +35,7 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     private static final String DEVICE_ID = "motoa1000";
+    private static final int REQ_PICK_SHX = 1001;
 
     private static final String[][][] A1000_BUTTON_ROWS = new String[][][]{
         { {"Game A", "f1"}, {"Speakerphone", "f5"}, {"Game B", "f2"} },
@@ -43,8 +47,10 @@ public class MainActivity extends Activity {
 
     private SurfaceView screenView;
     private TextView statusView;
+    private Button loadShxButton;
     private Thread qemuThread;
     private volatile boolean started = false;
+    private volatile boolean buildingFirmware = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,10 +67,24 @@ public class MainActivity extends Activity {
         statusView.setTextColor(Color.parseColor("#A7B0BE"));
         statusView.setTextSize(12f);
         statusView.setGravity(Gravity.CENTER);
-        statusView.setPadding(0, 0, 0, 8);
+        statusView.setPadding(0, 0, 0, 6);
         root.addView(statusView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        loadShxButton = new Button(this);
+        loadShxButton.setText("Load .SHX & Build Firmware");
+        loadShxButton.setAllCaps(false);
+        loadShxButton.setTextSize(12f);
+        loadShxButton.setTypeface(Typeface.DEFAULT_BOLD);
+        loadShxButton.setTextColor(Color.WHITE);
+        loadShxButton.setBackgroundColor(Color.parseColor("#2E4A7D"));
+        loadShxButton.setOnClickListener(v -> openShxPicker());
+        LinearLayout.LayoutParams shxLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        shxLp.setMargins(6, 0, 6, 10);
+        root.addView(loadShxButton, shxLp);
 
         // Aspect-locked 208x320 screen container
         screenView = new SurfaceView(this) {
@@ -200,6 +220,55 @@ public class MainActivity extends Activity {
             default:
                 return false;
         }
+    }
+
+    private void openShxPicker() {
+        if (buildingFirmware) return;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, REQ_PICK_SHX);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_SHX && resultCode == RESULT_OK && data != null) {
+            Uri uri = data.getData();
+            if (uri != null) {
+                buildFirmwareFromShx(uri);
+            }
+        }
+    }
+
+    private void buildFirmwareFromShx(Uri uri) {
+        buildingFirmware = true;
+        loadShxButton.setEnabled(false);
+        statusView.setText("Opening .SHX file...");
+
+        new Thread(() -> {
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) {
+                    throw new IOException("Could not open selected .SHX file");
+                }
+                ShxExtractor.Result result = ShxExtractor.extract(in, getDeviceDir(), msg ->
+                        runOnUiThread(() -> statusView.setText(msg)));
+                runOnUiThread(() -> {
+                    buildingFirmware = false;
+                    loadShxButton.setEnabled(true);
+                    statusView.setText(String.format(
+                            "Built flash.img (%.1f MB from %d records)",
+                            result.bytesWritten / (1024.0 * 1024.0), result.records));
+                    maybeStartQemu();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    buildingFirmware = false;
+                    loadShxButton.setEnabled(true);
+                    statusView.setText("SHX build failed: " + e.getMessage());
+                });
+            }
+        }, "shx-builder").start();
     }
 
     private File getDeviceDir() {
