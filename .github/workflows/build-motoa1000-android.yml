@@ -61,10 +61,10 @@ jobs:
           mkdir -p "$OUT_LIB_DIR"
           if [ -x "$QEMBIAN_DIR/android/native/build.sh" ]; then
             cd "$QEMBIAN_DIR"
-            if [ -x "scripts/fetch-sources.sh" ] && [ ! -d "external/oss.FCL.sf.os.graphics" ]; then
-              bash scripts/fetch-sources.sh
-            elif [ -x "scripts/setup.sh" ] && [ ! -d "external/oss.FCL.sf.os.graphics" ]; then
-              bash scripts/setup.sh
+            if [ ! -d "external/oss.FCL.sf.os.graphics" ]; then
+              mkdir -p external
+              git clone --no-checkout https://github.com/SymbianSource/oss.FCL.sf.os.graphics.git external/oss.FCL.sf.os.graphics
+              git -C external/oss.FCL.sf.os.graphics checkout ff133bc50e6158bfb08cc093b0f0055321dcde99
             fi
             bash android/native/build.sh
             BUILT_SO="$(find "$QEMBIAN_DIR" -name 'libqemu-*.so' | head -n 1)"
