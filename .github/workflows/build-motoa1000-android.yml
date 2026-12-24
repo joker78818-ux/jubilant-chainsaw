@@ -1,0 +1,52 @@
+name: Build Motorola A1000 Android App
+
+on:
+  push:
+    paths:
+      - "android-motoa1000/**"
+      - ".github/workflows/build-motoa1000-android.yml"
+  pull_request:
+    paths:
+      - "android-motoa1000/**"
+      - ".github/workflows/build-motoa1000-android.yml"
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate helper scripts
+        run: |
+          python3 -m py_compile android-motoa1000/tools/make_bundle.py
+          bash -n android-motoa1000/tools/push_bundle.sh
+          bash -n android-motoa1000/native/build.sh
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build debug APK
+        working-directory: android-motoa1000
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: motoa1000-debug-apk
+          path: android-motoa1000/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
