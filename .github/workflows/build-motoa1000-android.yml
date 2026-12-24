@@ -60,7 +60,13 @@ jobs:
         run: |
           mkdir -p "$OUT_LIB_DIR"
           if [ -x "$QEMBIAN_DIR/android/native/build.sh" ]; then
-            bash "$QEMBIAN_DIR/android/native/build.sh"
+            cd "$QEMBIAN_DIR"
+            if [ -x "scripts/fetch-sources.sh" ] && [ ! -d "external/oss.FCL.sf.os.graphics" ]; then
+              bash scripts/fetch-sources.sh
+            elif [ -x "scripts/setup.sh" ] && [ ! -d "external/oss.FCL.sf.os.graphics" ]; then
+              bash scripts/setup.sh
+            fi
+            bash android/native/build.sh
             BUILT_SO="$(find "$QEMBIAN_DIR" -name 'libqemu-*.so' | head -n 1)"
             if [ -n "$BUILT_SO" ]; then
               cp "$BUILT_SO" "$OUT_LIB_DIR/libqemu-motoa1000.so"
