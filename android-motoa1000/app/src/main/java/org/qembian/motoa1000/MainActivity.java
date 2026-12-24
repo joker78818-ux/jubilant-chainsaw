@@ -84,25 +84,20 @@ public class MainActivity extends Activity {
         screenView.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(SurfaceHolder holder) {
-                if (Native.loaded) {
-                    Native.surfaceCreated(holder.getSurface(),
-                            screenView.getWidth(), screenView.getHeight());
-                }
+                Native.safeSurfaceCreated(holder.getSurface(),
+                        screenView.getWidth(), screenView.getHeight());
+                updateStatus();
                 maybeStartQemu();
             }
 
             @Override
             public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-                if (Native.loaded) {
-                    Native.surfaceCreated(holder.getSurface(), width, height);
-                }
+                Native.safeSurfaceCreated(holder.getSurface(), width, height);
             }
 
             @Override
             public void surfaceDestroyed(SurfaceHolder holder) {
-                if (Native.loaded) {
-                    Native.surfaceDestroyed();
-                }
+                Native.safeSurfaceDestroyed();
             }
         });
 
@@ -139,11 +134,8 @@ public class MainActivity extends Activity {
         slideLock.setTextSize(12f);
         slideLock.setTextColor(Color.WHITE);
         slideLock.setBackgroundColor(Color.parseColor("#2A2F3A"));
-        slideLock.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (Native.loaded) {
-                Native.key("f9", isChecked);
-            }
-        });
+        slideLock.setOnCheckedChangeListener((buttonView, isChecked) ->
+                Native.safeKey("f9", isChecked));
         LinearLayout.LayoutParams lockLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -170,11 +162,11 @@ public class MainActivity extends Activity {
             if (!Native.loaded) return false;
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
-                Native.key(keyName, true);
+                Native.safeKey(keyName, true);
                 v.setBackgroundColor(Color.parseColor("#3D4B66"));
                 return true;
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                Native.key(keyName, false);
+                Native.safeKey(keyName, false);
                 v.setBackgroundColor(Color.parseColor("#232833"));
                 return true;
             }
@@ -197,13 +189,13 @@ public class MainActivity extends Activity {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_MOVE:
-                Native.touch(x, y, Native.TOUCH_DOWN);
+                Native.safeTouch(x, y, Native.TOUCH_DOWN);
                 return true;
             case MotionEvent.ACTION_UP:
-                Native.touch(x, y, Native.TOUCH_UP);
+                Native.safeTouch(x, y, Native.TOUCH_UP);
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                Native.touch(x, y, Native.TOUCH_CANCEL);
+                Native.safeTouch(x, y, Native.TOUCH_CANCEL);
                 return true;
             default:
                 return false;
@@ -218,7 +210,10 @@ public class MainActivity extends Activity {
         File devDir = getDeviceDir();
         File flash = new File(devDir, "flash.img");
         if (!Native.loaded) {
-            statusView.setText("libqemu-motoa1000.so not bundled yet (build with native/build.sh)");
+            String msg = Native.loadError != null
+                    ? Native.loadError
+                    : "libqemu-motoa1000.so not bundled yet";
+            statusView.setText(msg);
         } else if (!flash.exists()) {
             statusView.setText("Missing flash.img — run tools/push_bundle.sh");
         } else {
@@ -237,8 +232,9 @@ public class MainActivity extends Activity {
         statusView.setText("Booting Motorola A1000 (Symbian 7.0 / UIQ 2.1)...");
 
         qemuThread = new Thread(() -> {
-            int rc = Native.start(devDir.getAbsolutePath(), args);
-            runOnUiThread(() -> statusView.setText("QEMU exited (" + rc + ")"));
+            int rc = Native.safeStart(devDir.getAbsolutePath(), args);
+            runOnUiThread(() -> statusView.setText(
+                    Native.loadError != null ? Native.loadError : "QEMU exited (" + rc + ")"));
         }, "qemu-motoa1000");
         qemuThread.start();
     }
@@ -277,11 +273,11 @@ public class MainActivity extends Activity {
             int code = event.getKeyCode();
             boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
             if (code == KeyEvent.KEYCODE_VOLUME_UP) {
-                Native.key("pgup", down);
+                Native.safeKey("pgup", down);
                 return true;
             }
             if (code == KeyEvent.KEYCODE_VOLUME_DOWN) {
-                Native.key("pgdn", down);
+                Native.safeKey("pgdn", down);
                 return true;
             }
         }
@@ -290,8 +286,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (started && Native.loaded) {
-            Native.stop();
+        if (started) {
+            Native.safeStop();
         }
         super.onDestroy();
     }

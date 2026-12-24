@@ -14,13 +14,15 @@ final class Native {
     static final int TOUCH_CANCEL = 2;
 
     static boolean loaded = false;
+    static String loadError = null;
 
     static {
         try {
             System.loadLibrary("qemu-motoa1000");
             loaded = true;
-        } catch (UnsatisfiedLinkError ignored) {
+        } catch (UnsatisfiedLinkError e) {
             loaded = false;
+            loadError = e.getMessage();
         }
     }
 
@@ -30,6 +32,67 @@ final class Native {
     static native void surfaceDestroyed();
     static native void touch(int x, int y, int state);
     static native void key(String keyName, boolean down);
+
+    static void safeSurfaceCreated(Surface surface, int width, int height) {
+        if (!loaded) return;
+        try {
+            surfaceCreated(surface, width, height);
+        } catch (UnsatisfiedLinkError e) {
+            loaded = false;
+            loadError = "JNI mismatch: " + e.getMessage();
+        }
+    }
+
+    static void safeSurfaceDestroyed() {
+        if (!loaded) return;
+        try {
+            surfaceDestroyed();
+        } catch (UnsatisfiedLinkError e) {
+            loaded = false;
+            loadError = "JNI mismatch: " + e.getMessage();
+        }
+    }
+
+    static void safeTouch(int x, int y, int state) {
+        if (!loaded) return;
+        try {
+            touch(x, y, state);
+        } catch (UnsatisfiedLinkError e) {
+            loaded = false;
+            loadError = "JNI mismatch: " + e.getMessage();
+        }
+    }
+
+    static void safeKey(String keyName, boolean down) {
+        if (!loaded) return;
+        try {
+            key(keyName, down);
+        } catch (UnsatisfiedLinkError e) {
+            loaded = false;
+            loadError = "JNI mismatch: " + e.getMessage();
+        }
+    }
+
+    static int safeStart(String deviceDir, String[] qemuArgs) {
+        if (!loaded) return -1;
+        try {
+            return start(deviceDir, qemuArgs);
+        } catch (UnsatisfiedLinkError e) {
+            loaded = false;
+            loadError = "JNI mismatch: " + e.getMessage();
+            return -1;
+        }
+    }
+
+    static void safeStop() {
+        if (!loaded) return;
+        try {
+            stop();
+        } catch (UnsatisfiedLinkError e) {
+            loaded = false;
+            loadError = "JNI mismatch: " + e.getMessage();
+        }
+    }
 
     private Native() {}
 }
