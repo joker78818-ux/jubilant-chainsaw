@@ -104,20 +104,26 @@ public class MainActivity extends Activity {
         screenView.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(SurfaceHolder holder) {
-                Native.safeSurfaceCreated(holder.getSurface(),
-                        screenView.getWidth(), screenView.getHeight());
                 updateStatus();
                 maybeStartQemu();
+                if (started) {
+                    Native.safeSurfaceCreated(holder.getSurface(),
+                            screenView.getWidth(), screenView.getHeight());
+                }
             }
 
             @Override
             public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-                Native.safeSurfaceCreated(holder.getSurface(), width, height);
+                if (started) {
+                    Native.safeSurfaceCreated(holder.getSurface(), width, height);
+                }
             }
 
             @Override
             public void surfaceDestroyed(SurfaceHolder holder) {
-                Native.safeSurfaceDestroyed();
+                if (started) {
+                    Native.safeSurfaceDestroyed();
+                }
             }
         });
 
